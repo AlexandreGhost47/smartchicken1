@@ -1,0 +1,145 @@
+{
+  "info": {
+    "name": "SmartChicken API",
+    "description": "Parcours de base de l’API. Définir baseUrl et exécuter Sanctum Login avant les requêtes protégées.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000/api" },
+    { "key": "token", "value": "" },
+    { "key": "clientToken", "value": "" },
+    { "key": "jwtToken", "value": "" },
+    { "key": "produitId", "value": "1" },
+    { "key": "userId", "value": "" },
+    { "key": "blocId", "value": "1" },
+    { "key": "vaccinId", "value": "1" },
+    { "key": "commandeId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Authentication Sanctum",
+      "item": [
+        {
+          "name": "Register client",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": ["const suffix = Date.now();", "pm.collectionVariables.set('registerLogin', `postman${suffix}`);", "pm.collectionVariables.set('registerEmail', `postman${suffix}@example.test`);"] } },
+            { "listen": "test", "script": { "exec": ["pm.test('Registration creates an authenticated client', function () {", "  pm.response.to.have.status(201);", "  pm.collectionVariables.set('clientToken', pm.response.json().token);", "});"] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nom_user\": \"Client Postman\",\n  \"email\": \"{{registerEmail}}\",\n  \"login_user\": \"{{registerLogin}}\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\"\n}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifiant\": \"admin\",\n  \"password\": \"password123\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Login returns a Bearer token', function () {", "  pm.response.to.have.status(200);", "  pm.collectionVariables.set('token', pm.response.json().token);", "});"] } }]
+        },
+        {
+          "name": "Current user",
+          "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/auth/me" }
+        }
+      ]
+    },
+    {
+      "name": "Authentication JWT",
+      "item": [
+        {
+          "name": "JWT Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"identifiant\": \"admin\",\n  \"password\": \"password123\"\n}" },
+            "url": "{{baseUrl}}/jwt/login"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('JWT login returns a token', function () {", "  pm.response.to.have.status(200);", "  pm.collectionVariables.set('jwtToken', pm.response.json().token);", "});"] } }]
+        },
+        {
+          "name": "JWT Current user",
+          "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{jwtToken}}" }], "url": "{{baseUrl}}/jwt/me" }
+        },
+        {
+          "name": "JWT Refresh",
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{jwtToken}}" }], "url": "{{baseUrl}}/jwt/refresh" },
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) {", "  pm.collectionVariables.set('jwtToken', pm.response.json().token);", "}"] } }]
+        },
+        { "name": "JWT Logout", "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{jwtToken}}" }], "url": "{{baseUrl}}/jwt/logout" } }
+      ]
+    },
+    {
+      "name": "Catalogue and resources",
+      "item": [
+        { "name": "List products", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/produits?per_page=20" } },
+        { "name": "List users (admin)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/users?per_page=20" } },
+        { "name": "List roles and permissions (admin)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/roles" } },
+        {
+          "name": "Create user (admin)",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": ["const suffix = Date.now();", "pm.collectionVariables.set('managedLogin', `managed${suffix}`);", "pm.collectionVariables.set('managedEmail', `managed${suffix}@example.test`);"] } },
+            { "listen": "test", "script": { "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('userId', pm.response.json().data.id);", "}"] } }
+          ],
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nom_user\": \"Utilisateur Postman\",\n  \"email\": \"{{managedEmail}}\",\n  \"login_user\": \"{{managedLogin}}\",\n  \"password\": \"password123\"\n}" }, "url": "{{baseUrl}}/users" }
+        },
+        { "name": "Update user status (admin)", "request": { "method": "PATCH", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"statut_user\": \"inactif\"\n}" }, "url": "{{baseUrl}}/users/{{userId}}" } },
+        { "name": "Delete user without dependencies (admin)", "request": { "method": "DELETE", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/users/{{userId}}" } },
+        { "name": "Client cannot read admin roles (403)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{clientToken}}" }], "url": "{{baseUrl}}/roles" } },
+        { "name": "Unauthenticated blocks request (401)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{baseUrl}}/blocs" } },
+        { "name": "Missing block (404)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/blocs/99999999" } },
+        { "name": "List blocks (Sanctum or JWT)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/blocs" } },
+        { "name": "List vaccines (Sanctum or JWT)", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/vaccins" } },
+        {
+          "name": "Create block (admin)",
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"label_bloc\": \"Bloc Postman\"\n}" }, "url": "{{baseUrl}}/blocs" },
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('blocId', pm.response.json().data.id);", "}"] } }]
+        },
+        { "name": "Update block (admin)", "request": { "method": "PATCH", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"label_bloc\": \"Bloc Postman modifie\"\n}" }, "url": "{{baseUrl}}/blocs/{{blocId}}" } },
+        {
+          "name": "Create vaccine (admin)",
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"label_vaccin\": \"Vaccin Postman\",\n  \"prix_vaccin\": 1000\n}" }, "url": "{{baseUrl}}/vaccins" },
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('vaccinId', pm.response.json().data.id);", "}"] } }]
+        },
+        { "name": "Update vaccine price (admin)", "request": { "method": "PATCH", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"prix_vaccin\": 1200\n}" }, "url": "{{baseUrl}}/vaccins/{{vaccinId}}" } },
+        {
+          "name": "Administer vaccine to block",
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"vaccin_ids\": [{{vaccinId}}]\n}" }, "url": "{{baseUrl}}/blocs/{{blocId}}/vaccins" }
+        },
+        {
+          "name": "Create product (admin)",
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"bloc_id\": {{blocId}},\n  \"label_produit\": \"Produit Postman\",\n  \"type_produit\": \"aliment\",\n  \"quantite_produit\": 25,\n  \"prix_produit\": 1500\n}" }, "url": "{{baseUrl}}/produits" },
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('produitId', pm.response.json().data.id);", "}"] } }]
+        },
+        { "name": "Update product quantity (admin)", "request": { "method": "PATCH", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"quantite_produit\": 20\n}" }, "url": "{{baseUrl}}/produits/{{produitId}}" } },
+        {
+          "name": "Invalid product price (422)",
+          "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"bloc_id\": {{blocId}},\n  \"label_produit\": \"Prix invalide\",\n  \"type_produit\": \"aliment\",\n  \"quantite_produit\": 1,\n  \"prix_produit\": 1.999\n}" }, "url": "{{baseUrl}}/produits" }
+        },
+        {
+          "name": "Create order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"lignes\": [\n    {\"produit_id\": {{produitId}}, \"quantite\": 1}\n  ]\n}" },
+            "url": "{{baseUrl}}/commandes"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) {", "  pm.collectionVariables.set('commandeId', pm.response.json().data.id);", "}"] } }]
+        },
+        { "name": "List my orders", "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/commandes?per_page=20" } },
+        { "name": "Validate order status (admin)", "request": { "method": "PATCH", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"statut_commande\": \"validee\"\n}" }, "url": "{{baseUrl}}/commandes/{{commandeId}}/statut" } },
+        { "name": "Delete ordered product returns 409 (admin)", "request": { "method": "DELETE", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/produits/{{produitId}}" } }
+      ]
+    },
+    {
+      "name": "Authentication cleanup",
+      "item": [
+        { "name": "Logout (Sanctum)", "request": { "method": "POST", "header": [{ "key": "Accept", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/auth/logout" } }
+      ]
+    }
+  ]
+}

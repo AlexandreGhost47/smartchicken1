@@ -2,17 +2,24 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Bloc extends Model
 {
-    protected $fillable = ['label_bloc'];
+    use HasFactory;
 
-    public function produits() {
+    protected $fillable = [
+        'label_bloc',
+    ];
+
+    public function produits()
+    {
         return $this->hasMany(Produit::class);
     }
 
-    public function vaccins() {
+    public function vaccins()
+    {
         return $this->belongsToMany(Vaccin::class);
     }
 }

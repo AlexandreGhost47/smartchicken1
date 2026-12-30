@@ -2,29 +2,35 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCommandeRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            'date_commande' => 'nullable|date',
-            'total_commande' => 'required|numeric|min:0',
+            'date_commande' => ['nullable', 'date'],
+
+            'lignes' => ['required', 'array', 'min:1'],
+
+            'lignes.*.produit_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:produits,id',
+            ],
+
+            'lignes.*.quantite' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:4294967295',
+            ],
         ];
     }
 }

@@ -24,7 +24,7 @@ class StoreVaccinRequest extends FormRequest
     {
         return [
             'label_vaccin' => 'required|string|max:255',
-            'prix_vaccin' => 'required|numeric|min:0',
+            'prix_vaccin' => 'required|numeric|decimal:0,2|min:0|max:999999.99',
         ];
     }
 }

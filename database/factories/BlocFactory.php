@@ -10,15 +10,10 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class BlocFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            //
+            'label_bloc' => fake()->unique()->words(2, true),
         ];
     }
 }

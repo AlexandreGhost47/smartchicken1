@@ -2,30 +2,22 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCommandeRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            'date_commande' => 'sometimes|date',
-            'total_commande' => 'sometimes|numeric|min:0',
-            'statut_commande' => 'sometimes|in:en_attente,validee,livree,annulee',
+            'statut_commande' => [
+                'required',
+                'in:validee,livree,annulee',
+            ],
         ];
     }
 }

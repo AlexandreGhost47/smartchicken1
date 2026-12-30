@@ -4,59 +4,123 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Http\Resources\UserResource;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Afficher la liste paginée des utilisateurs.
      */
-    public function index()
+    public function index(): AnonymousResourceCollection
     {
-        return UserResource::collection(User::with('roles')->paginate(10));
+        return UserResource::collection(
+            User::with('roles')->paginate(10)
+        );
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Créer un utilisateur.
      */
-    public function store(StoreUserRequest $request)
+    public function store(StoreUserRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $user = User::create(collect($data)->except('role_ids')->all());
-        $user->roles()->sync($data['role_ids'] ?? []);
-        return new UserResource($user->load('roles'));
+
+        $user = DB::transaction(function () use ($data) {
+            $roleIds = $data['role_ids'] ?? [];
+
+            unset($data['role_ids']);
+
+            $user = User::create($data);
+
+            $user->roles()->sync($roleIds);
+
+            return $user->load('roles');
+        });
+
+        return (new UserResource($user))
+            ->additional([
+                'message' => 'Utilisateur créé avec succès.',
+            ])
+            ->response()
+            ->setStatusCode(201);
     }
 
     /**
-     * Display the specified resource.
+     * Afficher les détails d'un utilisateur.
      */
-    public function show(User $user)
+    public function show(User $user): UserResource
     {
-        return new UserResource($user->load('roles'));
+        return new UserResource(
+            $user->load('roles')
+        );
     }
 
     /**
-     * Update the specified resource in storage.
+     * Modifier un utilisateur.
      */
-    public function update(UpdateUserRequest $request, User $user)
-    {
+    public function update(
+        UpdateUserRequest $request,
+        User $user
+    ): UserResource {
         $data = $request->validated();
-        $user->update(collect($data)->except('role_ids')->all());
-        if (array_key_exists('role_ids', $data)) {
-            $user->roles()->sync($data['role_ids'] ?? []);
-        }
-        return new UserResource($user->load('roles'));
+
+        $rolesWereProvided = array_key_exists('role_ids', $data);
+
+        $roleIds = $data['role_ids'] ?? [];
+
+        unset($data['role_ids']);
+
+        DB::transaction(function () use (
+            $data,
+            $user,
+            $rolesWereProvided,
+            $roleIds
+        ) {
+            if (! empty($data)) {
+                $user->update($data);
+            }
+
+            if ($rolesWereProvided) {
+                $user->roles()->sync($roleIds);
+            }
+        });
+
+        return new UserResource(
+            $user->fresh()->load('roles')
+        );
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Supprimer un utilisateur.
      */
-    public function destroy(User $user)
+    public function destroy(User $user): JsonResponse
     {
-        if ($user->produits()->exists() || $user->commandes()->exists()) {
-            return response()->json(['message' => 'Désactive plutôt ce compte(statut_user = inactif)'], 409);
+        $wasDeleted = DB::transaction(function () use ($user): bool {
+            $lockedUser = User::query()
+                ->lockForUpdate()
+                ->findOrFail($user->getKey());
+
+            if ($lockedUser->produits()->exists() || $lockedUser->commandes()->exists()) {
+                return false;
+            }
+
+            $lockedUser->roles()->detach();
+            $lockedUser->delete();
+
+            return true;
+        });
+
+        if (! $wasDeleted) {
+            return response()->json([
+                'message' => 'Impossible de supprimer cet utilisateur : il possède des produits ou des commandes.',
+                'conseil' => 'Désactive plutôt ce compte en définissant statut_user à inactif.',
+            ], 409);
         }
-        $user->delete();
-        return response()->noContent();
+
+        return response()->json(null, 204);
     }
 }

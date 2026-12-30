@@ -23,8 +23,8 @@ class UpdateVaccinRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'label_vaccin' => 'required|string|max:255',
-            'prix_vaccin' => 'required|numeric|min:0',
+            'label_vaccin' => 'sometimes|required|string|max:255',
+            'prix_vaccin' => 'sometimes|required|numeric|decimal:0,2|min:0|max:999999.99',
         ];
     }
 }

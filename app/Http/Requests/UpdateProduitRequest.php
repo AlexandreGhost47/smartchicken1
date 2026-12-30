@@ -23,12 +23,12 @@ class UpdateProduitRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'bloc_id' => 'required|exists:blocs,id',
-            'label_produit' => 'required|string|max:255',
-            'description_produit' => 'nullable|string',
-            'type_produit' => 'required|string|max:100',
-            'quantite_produit' => 'required|integer|min:0',
-            'prix_produit' => 'required|numeric|min:0',
+            'bloc_id' => 'sometimes|required|exists:blocs,id',
+            'label_produit' => 'sometimes|required|string|max:255',
+            'description_produit' => 'sometimes|nullable|string',
+            'type_produit' => 'sometimes|required|string|max:100',
+            'quantite_produit' => 'sometimes|required|integer|min:0|max:4294967295',
+            'prix_produit' => 'sometimes|required|numeric|decimal:0,2|min:0|max:999999.99',
         ];
     }
 }

@@ -18,7 +18,8 @@ class VaccinFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'label_vaccin' => fake()->unique()->words(2, true),
+            'prix_vaccin' => fake()->randomFloat(2, 0, 100000),
         ];
     }
 }
